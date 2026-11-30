@@ -39,6 +39,18 @@
     if (lowPantryCount == null) {
         lowPantryCount = 0;
     }
+    Integer makeableCount =(Integer) request.getAttribute("makeableCount");
+
+    Integer activeOrderCount =(Integer) request.getAttribute("activeOrderCount");
+
+    if (makeableCount == null) {
+    	makeableCount = 0;
+    }
+
+    if (activeOrderCount == null) {
+    	activeOrderCount = 0;
+    }
+    
 %>
 
 <!DOCTYPE html>
@@ -153,7 +165,7 @@
             <span class="metric-icon orange">◉</span>
 
             <div>
-                <strong>--</strong>
+                <strong><%= makeableCount %></strong>
                 <span>recipes makeable now</span>
             </div>
 
@@ -183,13 +195,13 @@
             <span class="metric-icon blue">↗</span>
 
             <div>
-                <strong>--</strong>
+                <strong><%= activeOrderCount %></strong>
                 <span>active grocery orders</span>
             </div>
 
-            <small>
-                View orders
-            </small>
+            <a href="<%= request.getContextPath() %>/orders">
+			    View orders
+			</a>
 
         </article>
 

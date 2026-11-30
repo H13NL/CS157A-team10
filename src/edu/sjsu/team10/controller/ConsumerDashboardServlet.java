@@ -17,7 +17,7 @@ import edu.sjsu.team10.dao.UserDAO;
 import edu.sjsu.team10.model.PantryItem;
 import edu.sjsu.team10.model.Recipe;
 import edu.sjsu.team10.model.User;
-
+import edu.sjsu.team10.dao.OrderDAO;
 @WebServlet("/consumer-dashboard")
 public class ConsumerDashboardServlet extends HttpServlet {
 
@@ -25,7 +25,8 @@ public class ConsumerDashboardServlet extends HttpServlet {
     private final PantryDAO pantryDAO = new PantryDAO();
     private final ConsumerRecipeDAO recipeDAO = new ConsumerRecipeDAO();
     private final UserDAO userDAO = new UserDAO();
-
+    private final OrderDAO orderDAO = new OrderDAO();
+    
     @Override
     protected void doGet(HttpServletRequest request,
                          HttpServletResponse response)
@@ -63,7 +64,21 @@ public class ConsumerDashboardServlet extends HttpServlet {
             List<Recipe> recipes =
                 recipeDAO.findPublicRecipes(user.getUserId());
             request.setAttribute("recipes", recipes);
+            
+            int makeableCount = 0;
 
+            for (Recipe recipe : recipes) {
+                if (recipe.getMissingCount() == 0) {
+                    makeableCount++;
+                }
+            }
+
+            int activeOrderCount =
+                orderDAO.countActiveByConsumer(user.getUserId());
+
+            request.setAttribute("makeableCount", makeableCount);
+            request.setAttribute("activeOrderCount", activeOrderCount);
+            
             request.getRequestDispatcher(
                     "/WEB-INF/views/consumer-dashboard.jsp")
                     .forward(request, response);

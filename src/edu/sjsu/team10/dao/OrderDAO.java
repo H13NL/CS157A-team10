@@ -45,7 +45,29 @@ public class OrderDAO {
         }
         return ingredients;
     }
+    public int countActiveByConsumer(int consumerId)
+            throws SQLException {
 
+        String sql =
+            "SELECT COUNT(*) AS order_count "
+          + "FROM ogs_order "
+          + "WHERE consumer_id = ? "
+          + "AND status NOT IN ('completed', 'cancelled')";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, consumerId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("order_count");
+                }
+            }
+        }
+
+        return 0;
+    }
     // Creates the order, its ingredient lines, and the resulting pantry increase
     // atomically so they can never get out of sync.
     public int create(int consumerId, Map<Integer, BigDecimal> items)
