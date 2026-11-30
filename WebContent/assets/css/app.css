@@ -191,6 +191,7 @@ p {
   font-weight: 700;
   margin-top: 8px;
 }
+.auth-card input[type="text"],
 .auth-card input[type="email"],
 .auth-card input[type="password"] {
   width: 100%;
@@ -1096,3 +1097,17 @@ a.metric-card:hover {
     padding: 18px;
   }
 }
+
+/* Sign-up: account type choice and the fields that depend on it */
+.role-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 6px; padding: 0; border: 0; }
+.role-options legend { margin-bottom: 8px; font-size: 12px; font-weight: 700; }
+.auth-card .role-choice { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 12px; border: 1px solid #cfd8d0; border-radius: 8px; cursor: pointer; }
+.auth-card .role-choice:has(input:checked) { border-color: var(--green); background: var(--mint); }
+.role-choice input { margin: 2px 0 0; accent-color: var(--green); }
+.role-choice span { display: grid; gap: 2px; font-size: 13px; }
+.role-choice small { color: var(--muted); font-weight: 400; font-size: 11px; }
+.role-field { display: grid; gap: 9px; }
+.role-field[hidden] { display: none; }
+.field-hint { color: var(--muted); font-size: 11px; line-height: 1.4; }
+#joinCode { text-transform: uppercase; letter-spacing: .08em; }
+@media (max-width: 520px) { .role-options { grid-template-columns: 1fr; } }
