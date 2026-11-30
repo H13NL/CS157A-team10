@@ -38,9 +38,17 @@
     if ("1".equals(loginError)) { loginErrorText = "Incorrect email or password."; }
     else if ("disabled".equals(loginError)) { loginErrorText = "This account has been disabled. Contact an administrator."; }
     else if ("rejected".equals(loginError)) { loginErrorText = "This restocker application was not approved."; }
-    else if ("pending".equals(loginError)) { loginErrorText = "Your restocker account is waiting for administrator approval."; }%>
+    else if ("pending".equals(loginError)) { loginErrorText = "Your restocker account is waiting for administrator approval."; }
+
+    // set by SignupServlet after a new account is created
+    String signup = request.getParameter("signup");
+    String signupText = null;
+    if ("success".equals(signup)) { signupText = "Account created. You can log in now."; }
+    else if ("pending".equals(signup)) { signupText = "Account created. An administrator must approve your restocker account before you can log in."; }%>
         <% if (loginErrorText != null) { %>
         <p class="flash flash-error"><%= loginErrorText %></p>
+        <% } else if (signupText != null) { %>
+        <p class="flash flash-success"><%= signupText %></p>
         <% } %>
         <form action="<%= request.getContextPath() %>/login" method="post">
             <label for="email">Email address</label>
@@ -52,7 +60,7 @@
             <p class="form-help">
 			    Do not have an account?
 			    <a href="<%= request.getContextPath() %>/signup.jsp">
-			        Sign up as a consumer
+			        Sign up
 			    </a>
 			</p>
         </form>

@@ -65,9 +65,12 @@ CREATE TABLE restocker (
     FOREIGN KEY (approved_by) REFERENCES admin(user_id)
 );
 
+-- Only admins create restaurants. join_code is the short code a new chef enters at
+-- sign-up to join that restaurant's kitchen.
 CREATE TABLE restaurant (
     restaurant_id   INT PRIMARY KEY AUTO_INCREMENT,
-    restaurant_name VARCHAR(150) NOT NULL
+    restaurant_name VARCHAR(150) NOT NULL UNIQUE,
+    join_code       CHAR(6)      NOT NULL UNIQUE
 );
 
 -- restaurant_id implements the Work at relationship (NOT NULL: every chef belongs to exactly 1 restaurant)
