@@ -15,6 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
 import edu.sjsu.team10.dao.RecipeDAO;
+import edu.sjsu.team10.dao.UserDAO;
 import edu.sjsu.team10.model.Ingredient;
 import edu.sjsu.team10.model.Recipe;
 import edu.sjsu.team10.model.RecipeInput;
@@ -91,7 +92,15 @@ public class RecipeFormServlet extends HttpServlet {
             } else {
                 recipeDAO.update(recipeId, user.getUserId(), name, description, isPublic, inputs);
             }
-            response.sendRedirect(request.getContextPath() + "/recipes");
+            if (UserDAO.isConsumer(user.getUserId())) {
+                response.sendRedirect(
+                    request.getContextPath() + "/consumer-recipes"
+                );
+            } else {
+                response.sendRedirect(
+                    request.getContextPath() + "/recipes"
+                );
+            }
         } catch (SQLException e) {
             throw new ServletException("Could not save recipe", e);
         }

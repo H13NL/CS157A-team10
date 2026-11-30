@@ -6,6 +6,17 @@
 <%@ page import="edu.sjsu.team10.util.Html" %>
 <%@ page import="java.util.List" %>
 <%
+    String recipeLibraryUrl;
+
+    if (session.getAttribute("restaurant") == null) {
+        recipeLibraryUrl =
+            request.getContextPath() + "/consumer-recipes";
+    } else {
+        recipeLibraryUrl =
+            request.getContextPath() + "/recipes";
+    }
+%>
+<%
     User loggedInUser = (User) session.getAttribute("user");
     Recipe recipe = (Recipe) request.getAttribute("recipe");
     List<Ingredient> ingredients = (List<Ingredient>) request.getAttribute("ingredients");
@@ -23,7 +34,7 @@
 <body class="dashboard-page">
 <header class="appbar"><a class="brand" href="<%= request.getContextPath() %>/chef-dashboard"><span class="brand-mark">W</span><span>WhatsOnTheMenu</span></a><nav class="app-nav"><a href="<%= request.getContextPath() %>/chef-dashboard">Overview</a><a href="<%= request.getContextPath() %>/inventory">Inventory</a><a class="active" href="<%= request.getContextPath() %>/recipes">Recipes</a><a href="<%= request.getContextPath() %>/restock">Restock</a></nav><div class="account-menu"><span class="avatar"><%= loggedInUser.getInitials() %></span><span><%= Html.escape(loggedInUser.getName()) %></span><a href="<%= request.getContextPath() %>/login.jsp">Log out</a></div></header>
 <main class="dashboard-main recipe-form-page">
-    <a class="back-link" href="<%= request.getContextPath() %>/recipes">← Back to recipe library</a>
+    <a class="back-link" href="<%= recipeLibraryUrl %>">← Back to recipe library</a>
     <section class="dashboard-heading"><div><p class="eyebrow"><%= editing ? "EDIT RECIPE" : "NEW RECIPE" %></p><h1><%= editing ? "Edit your recipe." : "Create something worth sharing." %></h1><p>Build a recipe with exact quantities, units, and ingredients from your shared kitchen list.</p></div></section>
     <% if (request.getAttribute("error") != null) { %><div class="flash flash-error"><%= Html.escape(request.getAttribute("error")) %></div><% } %>
     <form class="recipe-editor" action="<%= request.getContextPath() %>/recipe-form" method="post">
@@ -50,7 +61,7 @@
             <% if (editing) { %>
                 <button class="button danger delete-recipe" type="button" id="open-delete-recipe">Delete recipe</button>
             <% } %>
-            <a class="button secondary" href="<%= request.getContextPath() %>/recipes">Cancel</a>
+            <a class="button secondary" href="<%= recipeLibraryUrl %>">Cancel</a>
             <button class="button primary" type="submit"><%= editing ? "Save changes" : "Create recipe" %> <span>→</span></button>
         </div>
     </form>
