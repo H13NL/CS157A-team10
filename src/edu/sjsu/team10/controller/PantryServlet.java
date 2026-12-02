@@ -31,18 +31,20 @@ public class PantryServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request,
                          HttpServletResponse response)
             throws ServletException, IOException {
-
+    	
+    	//must be logged in and a consumer
         User user = requireConsumer(request, response);
         if (user == null) {
             return;
         }
 
         try {
+        	// get consumer id
             int consumerId = user.getUserId();
-            request.setAttribute("pantryItems",
-                pantryDAO.findByConsumer(consumerId));
-            request.setAttribute("availableIngredients",
-                pantryDAO.findNotKept(consumerId));
+            // retrieve consumer pantry
+            request.setAttribute("pantryItems", pantryDAO.findByConsumer(consumerId));
+            // retrieve whats not in consumer pantry
+            request.setAttribute("availableIngredients", pantryDAO.findNotKept(consumerId));
 
             request.getRequestDispatcher(
                 "/WEB-INF/views/pantry.jsp"
@@ -64,6 +66,7 @@ public class PantryServlet extends HttpServlet {
         }
 
         int consumerId = user.getUserId();
+        // possible action: update, add, delete
         String action = request.getParameter("action");
         String result;
 
@@ -107,7 +110,7 @@ public class PantryServlet extends HttpServlet {
             } else {
                 result = "invalid";
             }
-
+            
         } catch (SQLIntegrityConstraintViolationException e) {
             result = "duplicate";
         } catch (SQLException e) {
@@ -119,6 +122,7 @@ public class PantryServlet extends HttpServlet {
         );
     }
 
+    // must be signed in and a consumer
     private User requireConsumer(HttpServletRequest request,
                                  HttpServletResponse response)
             throws IOException {
@@ -146,6 +150,7 @@ public class PantryServlet extends HttpServlet {
         return user;
     }
 
+    // validiate and parse quantity
     private BigDecimal parseQuantity(String value) {
         try {
             BigDecimal quantity = new BigDecimal(value.trim()).setScale(2, RoundingMode.HALF_UP);

@@ -14,10 +14,11 @@ import edu.sjsu.team10.model.RecipeIngredient;
 public class ConsumerRecipeDAO {
 
     public boolean deletePrivateRecipe(int consumerId, int recipeId) throws SQLException {
-
+    	// Query for deleting ingredient from recipe
         String deleteIngredientsSql =
             "DELETE FROM requires WHERE recipe_id = ?";
-
+        
+        // delete the recipe of consumer
         String deleteRecipeSql =
             "DELETE FROM recipe "
           + "WHERE recipe_id = ? "
@@ -56,7 +57,7 @@ public class ConsumerRecipeDAO {
     }
 
     public List<Recipe> findPublicRecipes(int consumerId) throws SQLException {
-
+    	// find either recipe that is public or belong to consumer
     	String sql =
     		    "SELECT r.recipe_id, r.name, r.description, r.is_public, "
     		  + "r.created_by, r.created_at, u.name AS creator_name "
@@ -85,7 +86,8 @@ public class ConsumerRecipeDAO {
     }
 
     public Recipe findPublicById(int recipeId, int consumerId) throws SQLException {
-
+    	// retrieve the single recipe that the user click on
+    	// must either be public or belong to user
         String sql =
               "SELECT r.recipe_id, r.name, r.description, r.is_public, "
             + "r.created_by, r.created_at, u.name AS creator_name "
@@ -113,7 +115,7 @@ public class ConsumerRecipeDAO {
     }
 
     private void loadIngredients(Connection con, Recipe recipe, int consumerId) throws SQLException {
-
+    	// load ingredient that the recipe contain
     	String sql =
     		    "SELECT i.ing_id, i.name, req.qty, req.unit, "
     		  + "k.qty_avai AS available_qty, "

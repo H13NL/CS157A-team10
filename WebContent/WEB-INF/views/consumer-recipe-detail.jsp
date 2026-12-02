@@ -79,22 +79,36 @@
             <p><%= Html.escape(recipe.getDescription()) %></p>
         </div>
 
-        <div class="detail-actions">
-            <% if (!recipe.isPublic()) { %>
-                <form action="<%= request.getContextPath() %>/delete-consumer-recipe"
-                      method="post"
-                      onsubmit="return confirm('Delete this recipe?');">
-
-                    <input type="hidden"
-                           name="recipeId"
-                           value="<%= recipe.getRecipeId() %>">
-
-                    <button class="button secondary" type="submit">
-                        Remove recipe
-                    </button>
-                </form>
-            <% } %>
-        </div>
+		<div class="detail-actions">
+		    <% if (recipe.isPublic()) { %>
+		        <form action="<%= request.getContextPath() %>/consumer-recipe-copy"
+		              method="post">
+		            <input type="hidden"
+		                   name="recipeId"
+		                   value="<%= recipe.getRecipeId() %>">	
+		            <button class="button secondary" type="submit">
+		                Save private copy
+		                <span>＋</span>
+		            </button>
+		        </form>
+		    <% } else { %>
+		        <a class="button secondary"
+		           href="<%= request.getContextPath() %>/recipe-form?id=<%= recipe.getRecipeId() %>">
+		            Edit recipe
+		            <span>→</span>
+		        </a>
+		        <form action="<%= request.getContextPath() %>/delete-consumer-recipe"
+		              method="post"
+		              onsubmit="return confirm('Delete this recipe?');">
+		            <input type="hidden"
+		                   name="recipeId"
+		                   value="<%= recipe.getRecipeId() %>">
+		            <button class="button secondary" type="submit">
+		                Remove recipe
+		            </button>
+		        </form>
+		    <% } %>
+		</div>
     </section>
 
     <section class="detail-grid">

@@ -29,44 +29,41 @@ public class ConsumerRecipeServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request,
                          HttpServletResponse response)
             throws ServletException, IOException {
-
+    	
+    	// must be logged in
         HttpSession session = request.getSession(false);
-        User user = session == null
-                ? null
-                : (User) session.getAttribute("user");
-
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login.jsp");
+        if (session == null || session.getAttribute("user") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp" );
             return;
         }
-
+        User user = (User) session.getAttribute("user");
+        // must be a consumer
         if (!userDAO.isConsumer(user.getUserId())) {
-            response.sendError(
-                HttpServletResponse.SC_FORBIDDEN,
-                "Only consumers can view this recipe library."
-            );
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only consumers can cook recipes.");
             return;
         }
 
         try {
             Integer recipeId = parseId(request.getParameter("id"));
 
-            if (recipeId == null) {
-                List<Recipe> recipes =
-                    recipeDAO.findPublicRecipes(user.getUserId());
-
+            if (recipeId == null) {	
+            	// all public recipes are visible
+            	// private recipes are visible only to their creator
+                List<Recipe> recipes = recipeDAO.findPublicRecipes(user.getUserId());
+                
+                //place recipe into request
                 request.setAttribute("recipes", recipes);
+                //send request to library jsp
                 request.getRequestDispatcher(
                     "/WEB-INF/views/consumer-recipe-library.jsp"
                 ).forward(request, response);
                 return;
             }
-
-            Recipe recipe = recipeDAO.findPublicById(
-                recipeId,
-                user.getUserId()
-            );
-
+            
+            // retrieve selected recipe
+            Recipe recipe = recipeDAO.findPublicById(recipeId, user.getUserId());
+            
+            // if no match
             if (recipe == null) {
                 response.sendError(
                     HttpServletResponse.SC_NOT_FOUND,

@@ -22,7 +22,7 @@
         recipeLibraryUrl =
             request.getContextPath() + "/consumer-recipes";
         deleteRecipeUrl =
-            request.getContextPath() + "/consumer-delete-recipe";
+            request.getContextPath() + "/delete-consumer-recipe";
         dashboardUrl =
             request.getContextPath() + "/consumer-dashboard";
     } else {

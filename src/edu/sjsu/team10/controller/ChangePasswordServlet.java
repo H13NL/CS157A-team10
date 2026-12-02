@@ -23,7 +23,8 @@ public class ChangePasswordServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request,
                           HttpServletResponse response)
             throws ServletException, IOException {
-
+    	
+    	//must be logged in
         HttpSession session = request.getSession(false);
 
         if (session == null || session.getAttribute("user") == null) {
@@ -51,7 +52,8 @@ public class ChangePasswordServlet extends HttpServlet {
             );
             return;
         }
-
+        
+        // retrieve user
         User user = (User) session.getAttribute("user");
 
         String currentPassword =
@@ -62,16 +64,17 @@ public class ChangePasswordServlet extends HttpServlet {
 
         String confirmPassword =
             request.getParameter("confirmPassword");
-
+        
+        // validiate inputs
         if (currentPassword == null || newPassword == null || confirmPassword == null || currentPassword.isEmpty() || newPassword.isEmpty() || confirmPassword.isEmpty()) {
-
             response.sendRedirect(
                 request.getContextPath()
                 + "/change-password?error=missing"
             );
             return;
         }
-
+        
+        // passwords don't match
         if (!newPassword.equals(confirmPassword)) {
             response.sendRedirect(
                 request.getContextPath()
@@ -80,6 +83,7 @@ public class ChangePasswordServlet extends HttpServlet {
             return;
         }
 
+        // too short (less than 6)
         if (newPassword.length() < 6) {
             response.sendRedirect(
                 request.getContextPath()
@@ -89,11 +93,7 @@ public class ChangePasswordServlet extends HttpServlet {
         }
 
         try {
-            boolean changed = userDAO.changePassword(
-                user.getUserId(),
-                currentPassword,
-                newPassword
-            );
+            boolean changed = userDAO.changePassword(user.getUserId(), currentPassword, newPassword);
 
             if (changed) {
                 response.sendRedirect(

@@ -98,9 +98,11 @@
 
                 <div class="tile-top">
                     <span class="recipe-icon">◈</span>
-                    <span class="visibility-pill public">
-                        Public
-                    </span>
+                    <span class="visibility-pill
+					       <%= recipe.isPublic() ? "public" : "private" %>">
+					
+					    <%= recipe.isPublic() ? "Public" : "Private" %>
+					</span>
                 </div>
 
                 <h2><%= Html.escape(recipe.getName()) %></h2>

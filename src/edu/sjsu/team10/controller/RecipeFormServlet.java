@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import javax.servlet.http.HttpSession;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -26,6 +27,7 @@ import edu.sjsu.team10.util.RoleGuard;
 public class RecipeFormServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private final RecipeDAO recipeDAO = new RecipeDAO();
+    private final UserDAO userDAO = new UserDAO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -34,12 +36,13 @@ public class RecipeFormServlet extends HttpServlet {
         if (user == null) return;
         try {
             Integer recipeId = parseId(request.getParameter("id"));
-            Recipe recipe = recipeId == null ? null : recipeDAO.findById(recipeId, restaurantId(request));
+            Recipe recipe = recipeId == null ? null : findRecipeForUser(recipeId, user, request);
             if (recipe != null && !recipe.isOwnedBy(user.getUserId())) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only recipes you created can be edited.");
                 return;
             }
             request.setAttribute("recipe", recipe);
+            request.setAttribute("canPublish",!userDAO.isConsumer(user.getUserId()));
             request.setAttribute("ingredients", recipeDAO.findIngredientCatalog());
             request.getRequestDispatcher("/WEB-INF/views/recipe-form.jsp").forward(request, response);
         } catch (SQLException e) {
@@ -57,10 +60,12 @@ public class RecipeFormServlet extends HttpServlet {
         String description = trim(request.getParameter("description"));
         String visibility = trim(request.getParameter("visibility"));
         boolean isPublic = "public".equals(visibility);
+        boolean isConsumer = userDAO.isConsumer(user.getUserId());
+        
         Integer recipeId = parseId(request.getParameter("recipeId"));
         List<RecipeInput> inputs = new ArrayList<>();
         String error = validateInputs(request, inputs);
-
+        if (isConsumer && isPublic) error = "Consumers can only create private recipes.";
         if (name.isEmpty() || name.length() > 150) error = "Give the recipe a name up to 150 characters.";
         if (description.length() > 4000) error = "Keep the description under 4,000 characters.";
         if (!"private".equals(visibility) && !"public".equals(visibility)) error = "Choose public or private visibility.";
@@ -73,7 +78,7 @@ public class RecipeFormServlet extends HttpServlet {
             request.setAttribute("formVisibility", visibility);
             if (recipeId != null) {
                 try {
-                    Recipe formRecipe = recipeDAO.findById(recipeId, restaurantId(request));
+                    Recipe formRecipe = findRecipeForUser(recipeId, user, request);
                     if (formRecipe != null && formRecipe.isOwnedBy(user.getUserId())) {
                         request.setAttribute("recipe", formRecipe);
                     }
@@ -134,7 +139,7 @@ public class RecipeFormServlet extends HttpServlet {
 
     private boolean canEdit(User user, int recipeId, HttpServletRequest request) throws ServletException {
         try {
-            Recipe recipe = recipeDAO.findById(recipeId, restaurantId(request));
+            Recipe recipe = findRecipeForUser(recipeId, user, request);
             return recipe != null && recipe.isOwnedBy(user.getUserId());
         } catch (SQLException e) {
             throw new ServletException(e);
@@ -146,16 +151,46 @@ public class RecipeFormServlet extends HttpServlet {
         catch (SQLException e) { throw new ServletException(e); }
     }
 
-    private User loggedInUser(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        return RoleGuard.require(request, response, "chef");
-    }
+    private User loggedInUser(HttpServletRequest request,
+            HttpServletResponse response)
+		throws IOException {
+		
+		HttpSession session = request.getSession(false);
+		User user = session == null ? null : (User) session.getAttribute("user");
+		
+		if (user == null) {
+			response.sendRedirect(request.getContextPath() + "/login.jsp");
+			return null;
+		}
+		
+		boolean isConsumer = userDAO.isConsumer(user.getUserId());
+		boolean isChef = session.getAttribute("restaurant") != null;
+		
+		if (!isConsumer && !isChef) {
+			response.sendError(HttpServletResponse.SC_FORBIDDEN,"Only consumers and chefs can create recipes.");
+			return null;
+		}
+		
+		return user;
+	}
 
     private int restaurantId(HttpServletRequest request) throws ServletException {
         Object restaurant = request.getSession(false).getAttribute("restaurant");
         if (restaurant == null) throw new ServletException("No restaurant is assigned to this chef.");
         return ((edu.sjsu.team10.model.Restaurant) restaurant).getRestaurantId();
     }
+    private Recipe findRecipeForUser(int recipeId, User user, HttpServletRequest request)
+            throws SQLException, ServletException {
 
+        if (userDAO.isConsumer(user.getUserId())) {
+            return recipeDAO.findVisibleByIdForConsumer(recipeId, user.getUserId());
+        }
+
+        return recipeDAO.findById(
+            recipeId,
+            restaurantId(request)
+        );
+    }
     private String valueAt(String[] values, int index) { return values != null && index < values.length && values[index] != null ? values[index] : ""; }
     private String trim(String value) { return value == null ? "" : value.trim(); }
     private Integer parseId(String value) { try { return value == null || value.trim().isEmpty() ? null : Integer.valueOf(value); } catch (NumberFormatException e) { return null; } }

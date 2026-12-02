@@ -45,6 +45,7 @@ public class RecipeDAO {
     }
 
     public List<Recipe> findPublicForConsumer(int consumerId) throws SQLException {
+    	// find recipe public by chiefs
         String sql = "SELECT r.recipe_id, r.name, r.description, r.is_public, "
                    + "r.created_by, r.created_at, u.name AS creator_name "
                    + "FROM recipe r JOIN users u ON u.user_id = r.created_by "
@@ -97,7 +98,38 @@ public class RecipeDAO {
             }
         }
     }
+    
+    public Recipe findVisibleByIdForConsumer(
+            int recipeId,
+            int consumerId)
+            throws SQLException {
 
+        String sql =
+            "SELECT r.recipe_id, r.name, r.description, "
+          + "r.is_public, r.created_by, r.created_at, "
+          + "u.name AS creator_name "
+          + "FROM recipe r "
+          + "JOIN users u ON u.user_id = r.created_by "
+          + "WHERE r.recipe_id = ? "
+          + "AND (r.is_public = TRUE OR r.created_by = ?)";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, recipeId);
+            ps.setInt(2, consumerId);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+
+                Recipe recipe = readRecipe(rs);
+                loadConsumerIngredients(con, recipe, consumerId);
+                return recipe;
+            }
+        }
+    }
     public List<Ingredient> findIngredientCatalog() throws SQLException {
         String sql = "SELECT ing_id, name, unit FROM ingredient ORDER BY name";
         List<Ingredient> ingredients = new ArrayList<>();

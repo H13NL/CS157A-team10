@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import edu.sjsu.team10.model.OrderIngredient;
-
+import edu.sjsu.team10.model.OrderSummary;
 public class OrderDAO {
 
     // All shared ingredients are orderable. The pantry join lets the page label
@@ -45,14 +45,20 @@ public class OrderDAO {
         }
         return ingredients;
     }
-    public int countActiveByConsumer(int consumerId)
-            throws SQLException {
 
+    public List<OrderSummary> findActiveByConsumer(int consumerId)
+            throws SQLException {
+    	// find the order that the consumer placed and ongoing
         String sql =
-            "SELECT COUNT(*) AS order_count "
-          + "FROM ogs_order "
-          + "WHERE consumer_id = ? "
-          + "AND status NOT IN ('completed', 'cancelled')";
+            "SELECT o.order_id, o.status, o.created_at, COUNT(i.ing_id) AS item_count "
+          + "FROM ogs_order o "
+          + "LEFT JOIN includes i ON i.order_id = o.order_id "
+          + "WHERE o.consumer_id = ? "
+          + "AND o.status NOT IN ('completed', 'cancelled') "
+          + "GROUP BY o.order_id, o.status, o.created_at "
+          + "ORDER BY o.created_at DESC";
+
+        List<OrderSummary> orders = new ArrayList<>();
 
         try (Connection con = DBConnection.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
@@ -60,13 +66,38 @@ public class OrderDAO {
             ps.setInt(1, consumerId);
 
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("order_count");
+                while (rs.next()) {
+                    orders.add(new OrderSummary(
+                        rs.getInt("order_id"),
+                        rs.getString("status"),
+                        rs.getTimestamp("created_at"),
+                        rs.getInt("item_count")
+                    ));
                 }
             }
         }
 
-        return 0;
+        return orders;
+    }
+    
+    public boolean cancel(int consumerId, int orderId)
+            throws SQLException {
+
+        String sql =
+            "UPDATE ogs_order "
+          + "SET status = 'cancelled' "
+          + "WHERE order_id = ? "
+          + "AND consumer_id = ? "
+          + "AND status = 'pending'";
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+
+            ps.setInt(1, orderId);
+            ps.setInt(2, consumerId);
+
+            return ps.executeUpdate() == 1;
+        }
     }
     // Creates the order, its ingredient lines, and the resulting pantry increase
     // atomically so they can never get out of sync.
@@ -94,35 +125,14 @@ public class OrderDAO {
                 String itemSql =
                     "INSERT INTO includes (order_id, ing_id, qty_ordered) "
                   + "SELECT ?, ing_id, ? FROM ingredient WHERE ing_id = ?";
-                String updatePantrySql =
-                    "UPDATE keeps SET qty_avai = qty_avai + ?, "
-                  + "last_update = CURRENT_TIMESTAMP "
-                  + "WHERE consumer_id = ? AND ing_id = ?";
-                String insertPantrySql =
-                    "INSERT INTO keeps (consumer_id, ing_id, qty_avai, unit) "
-                  + "SELECT ?, ing_id, ?, unit FROM ingredient WHERE ing_id = ?";
 
-                try (PreparedStatement itemStatement = con.prepareStatement(itemSql);
-                     PreparedStatement updatePantry = con.prepareStatement(updatePantrySql);
-                     PreparedStatement insertPantry = con.prepareStatement(insertPantrySql)) {
+                try (PreparedStatement itemStatement = con.prepareStatement(itemSql);) {
                     for (Map.Entry<Integer, BigDecimal> item : items.entrySet()) {
                         itemStatement.setInt(1, orderId);
                         itemStatement.setBigDecimal(2, item.getValue());
                         itemStatement.setInt(3, item.getKey());
                         if (itemStatement.executeUpdate() != 1) {
                             throw new SQLException("An ordered ingredient was not found");
-                        }
-
-                        updatePantry.setBigDecimal(1, item.getValue());
-                        updatePantry.setInt(2, consumerId);
-                        updatePantry.setInt(3, item.getKey());
-                        if (updatePantry.executeUpdate() == 0) {
-                            insertPantry.setInt(1, consumerId);
-                            insertPantry.setBigDecimal(2, item.getValue());
-                            insertPantry.setInt(3, item.getKey());
-                            if (insertPantry.executeUpdate() != 1) {
-                                throw new SQLException("The ordered ingredient could not be added to the pantry");
-                            }
                         }
                     }
                 }

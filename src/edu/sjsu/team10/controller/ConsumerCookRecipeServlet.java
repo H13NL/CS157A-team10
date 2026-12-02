@@ -25,24 +25,25 @@ public class ConsumerCookRecipeServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request,
                            HttpServletResponse response)
             throws ServletException, IOException {
-
+    	
+    	// must be logged in
         HttpSession session = request.getSession(false);
-
         if (session == null || session.getAttribute("user") == null) {
             response.sendRedirect(request.getContextPath() + "/login.jsp" );
             return;
         }
-
         User user = (User) session.getAttribute("user");
-        
+        // must be a consumer
         if (!userDAO.isConsumer(user.getUserId())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only consumers can cook recipes.");
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only consumers can view this recipe library.");
             return;
         }
-
+        
+        // reading repiceId from recipe detail form	
         String recipeIdText = request.getParameter("recipeId");
 
         try {
+        	// parse the recipeId then decrease user inventory if it has enough stock
             int recipeId = Integer.parseInt(recipeIdText);
             boolean cooked = pantryDAO.consumeRecipe(user.getUserId(), recipeId);
             if (cooked) {

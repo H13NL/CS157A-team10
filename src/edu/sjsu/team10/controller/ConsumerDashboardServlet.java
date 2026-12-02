@@ -1,6 +1,7 @@
 package edu.sjsu.team10.controller;
 
 import java.io.IOException;
+
 import java.sql.SQLException;
 import java.util.List;
 
@@ -18,6 +19,8 @@ import edu.sjsu.team10.model.PantryItem;
 import edu.sjsu.team10.model.Recipe;
 import edu.sjsu.team10.model.User;
 import edu.sjsu.team10.dao.OrderDAO;
+import edu.sjsu.team10.model.OrderSummary;
+
 @WebServlet("/consumer-dashboard")
 public class ConsumerDashboardServlet extends HttpServlet {
 
@@ -32,37 +35,39 @@ public class ConsumerDashboardServlet extends HttpServlet {
                          HttpServletResponse response)
             throws ServletException, IOException {
 
+    	// must be logged in
         HttpSession session = request.getSession(false);
-        User user = session == null ? null : (User) session.getAttribute("user");
-
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login.jsp");
+        if (session == null || session.getAttribute("user") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp" );
             return;
         }
-
+        User user = (User) session.getAttribute("user");
+        // must be a consumer
         if (!userDAO.isConsumer(user.getUserId())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                    "Only consumers can view this page.");
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only consumers can view this page.");
             return;
         }
-
         try {
+        	// make a list for consumer's ingredient inventory
             List<PantryItem> pantryItems = pantryDAO.findByConsumer(user.getUserId());
 
             int lowCount = 0;
+            
+            //add item to low count if value < 2.0
             for (PantryItem item : pantryItems) {
-                if (item.getQuantity() != null
-                        && item.getQuantity().doubleValue() <= 2.0) {
+                if (item.getQuantity() != null && item.getQuantity().doubleValue() <= 2.0) {
                     lowCount++;
                 }
             }
-
+            
+            //placing retrieved data into re
             request.setAttribute("pantryItems", pantryItems);
             request.setAttribute("pantryCount", pantryItems.size());
             request.setAttribute("lowPantryCount", lowCount);
-
-            List<Recipe> recipes =
-                recipeDAO.findPublicRecipes(user.getUserId());
+            List<OrderSummary> activeOrders = orderDAO.findActiveByConsumer(user.getUserId());
+            request.setAttribute("activeOrders", activeOrders);
+            request.setAttribute("activeOrderCount", activeOrders.size());
+            List<Recipe> recipes = recipeDAO.findPublicRecipes(user.getUserId());
             request.setAttribute("recipes", recipes);
             
             int makeableCount = 0;
@@ -73,15 +78,8 @@ public class ConsumerDashboardServlet extends HttpServlet {
                 }
             }
 
-            int activeOrderCount =
-                orderDAO.countActiveByConsumer(user.getUserId());
-
-            request.setAttribute("makeableCount", makeableCount);
-            request.setAttribute("activeOrderCount", activeOrderCount);
-            
-            request.getRequestDispatcher(
-                    "/WEB-INF/views/consumer-dashboard.jsp")
-                    .forward(request, response);
+            request.setAttribute("makeableCount", makeableCount);            
+            request.getRequestDispatcher("/WEB-INF/views/consumer-dashboard.jsp").forward(request, response);
 
         } catch (SQLException e) {
             throw new ServletException("Could not load consumer dashboard", e);

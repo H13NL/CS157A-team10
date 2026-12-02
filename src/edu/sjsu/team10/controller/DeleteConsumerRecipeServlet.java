@@ -27,23 +27,21 @@ public class DeleteConsumerRecipeServlet extends HttpServlet {
                            HttpServletResponse response)
             throws ServletException, IOException {
 
+    	// must be logged in
         HttpSession session = request.getSession(false);
-        User user = session == null ? null : (User) session.getAttribute("user");
-
-        if (user == null) {
-            response.sendRedirect(request.getContextPath() + "/login.jsp");
+        if (session == null || session.getAttribute("user") == null) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp" );
             return;
         }
-
+        User user = (User) session.getAttribute("user");
+        // must be a consumer
         if (!userDAO.isConsumer(user.getUserId())) {
-            response.sendError(
-                HttpServletResponse.SC_FORBIDDEN,
-                "Only consumers can delete their recipes."
-            );
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Only consumers can delete their recipes.");
             return;
         }
 
         try {
+        	// parse recipeId for deletion and call delete method
             int recipeId = Integer.parseInt(request.getParameter("recipeId"));
             boolean deleted = recipeDAO.deletePrivateRecipe(user.getUserId(), recipeId);
             response.sendRedirect( request.getContextPath() + "/consumer-recipes?deleted="+ (deleted ? "1" : "0"));
