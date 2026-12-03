@@ -134,17 +134,21 @@ public class RestockDAO {
         }
     }
 
-    // a chef's own requests, newest first
-    public List<RestockRequest> findByChef(int chefId) throws SQLException {
-        return find("rr.chef_id = ?", chefId);
+    // requests from chefs at the same restaurant, newest first
+    public List<RestockRequest> findByRestaurant(int restaurantId, int viewerId) throws SQLException {
+        return find("ch.restaurant_id = ?", restaurantId, viewerId);
     }
 
     // requests sent to a restocker, newest first
     public List<RestockRequest> findByRestocker(int restockerId) throws SQLException {
-        return find("rr.restocker_id = ?", restockerId);
+        return find("rr.restocker_id = ?", restockerId, null);
     }
 
-    private List<RestockRequest> find(String where, int id) throws SQLException {
+    private List<RestockRequest> find(String where, int id, Integer viewerId) throws SQLException {
+        // Restaurant history can show the request without exposing a teammate's private recipe name.
+        String recipeVisibility = viewerId == null ? "" :
+            "AND (rec.is_public = TRUE OR rec.created_by = ?) ";
+
         String requestSql =
             "SELECT rr.request_id, rr.status, rr.created_at, rr.responded_at, "
           + "       chef_user.name AS chef_name, res.restaurant_name, "
@@ -156,6 +160,7 @@ public class RestockDAO {
           + "JOIN restocker rk    ON rk.user_id = rr.restocker_id "
           + "JOIN users rk_user   ON rk_user.user_id = rr.restocker_id "
           + "LEFT JOIN recipe rec ON rec.recipe_id = rr.recipe_id "
+          + recipeVisibility
           + "WHERE " + where + " "
           + "ORDER BY rr.created_at DESC, rr.request_id DESC";
 
@@ -163,6 +168,7 @@ public class RestockDAO {
         String itemSql =
             "SELECT c.request_id, i.name, i.unit, c.qty_req, s.price "
           + "FROM restock_request rr "
+          + "JOIN chef ch      ON ch.user_id = rr.chef_id "
           + "JOIN contain c    ON c.request_id = rr.request_id "
           + "JOIN ingredient i ON i.ing_id = c.ing_id "
           + "LEFT JOIN supplies s ON s.restocker_id = rr.restocker_id AND s.ing_id = c.ing_id "
@@ -173,7 +179,12 @@ public class RestockDAO {
 
         try (Connection con = DBConnection.getConnection()) {
             try (PreparedStatement ps = con.prepareStatement(requestSql)) {
-                ps.setInt(1, id);
+                if (viewerId == null) {
+                    ps.setInt(1, id);
+                } else {
+                    ps.setInt(1, viewerId);
+                    ps.setInt(2, id);
+                }
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         requests.put(rs.getInt("request_id"), new RestockRequest(

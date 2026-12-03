@@ -228,8 +228,8 @@ public class RecipeDAO {
                                  + "s.last_update = CURRENT_TIMESTAMP "
                                  + "WHERE s.restaurant_id = ? AND req.recipe_id = ? "
                                  + "AND s.qty_avai >= req.qty "
-                                 + "AND COALESCE(req.unit, '') <> '' "
-                                 + "AND LOWER(COALESCE(s.unit, '')) = LOWER(COALESCE(req.unit, ''))";
+                                 + "AND req.unit <> '' "
+                                 + "AND LOWER(s.unit) = LOWER(req.unit)";
                 int deducted;
                 try (PreparedStatement ps = con.prepareStatement(deductSql)) {
                     ps.setInt(1, restaurantId);
@@ -398,8 +398,8 @@ public class RecipeDAO {
 
     private void loadIngredients(Connection con, Recipe recipe, int restaurantId) throws SQLException {
         String sql = "SELECT i.ing_id, i.name, r.qty, r.unit, "
-                   + "COALESCE(s.qty_avai, 0) AS available_qty, "
-                   + "COALESCE(s.unit, i.unit) AS available_unit "
+                   + "s.qty_avai AS available_qty, "
+                   + "s.unit AS stock_unit, i.unit AS ingredient_unit "
                    + "FROM requires r JOIN ingredient i ON i.ing_id = r.ing_id "
                    + "LEFT JOIN stock s ON s.ing_id = r.ing_id AND s.restaurant_id = ? "
                    + "WHERE r.recipe_id = ? ORDER BY i.name";
@@ -408,10 +408,12 @@ public class RecipeDAO {
             ps.setInt(2, recipe.getRecipeId());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
+                    String stockUnit = rs.getString("stock_unit");
                     recipe.addIngredient(new RecipeIngredient(
                             rs.getInt("ing_id"), rs.getString("name"),
                             rs.getBigDecimal("qty"), rs.getString("unit"),
-                            rs.getBigDecimal("available_qty"), rs.getString("available_unit")));
+                            rs.getBigDecimal("available_qty"),
+                            stockUnit == null ? rs.getString("ingredient_unit") : stockUnit));
                 }
             }
         }

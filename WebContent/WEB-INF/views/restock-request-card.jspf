@@ -8,7 +8,7 @@
                 <% if (forRestocker) { %>
                 From <%= Html.escape(rq.getChefName()) %> &middot; <%= Html.escape(rq.getRestaurantName()) %>
                 <% } else { %>
-                To <%= Html.escape(rq.getRestockerName()) %>
+                From <%= Html.escape(rq.getChefName()) %> &middot; To <%= Html.escape(rq.getRestockerName()) %>
                 <% } %>
                 <% if (rq.getRecipeName() != null) { %> &middot; for recipe <em><%= Html.escape(rq.getRecipeName()) %></em><% } %>
             </small>

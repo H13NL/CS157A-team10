@@ -29,7 +29,7 @@ import edu.sjsu.team10.model.User;
 import edu.sjsu.team10.util.Forms;
 import edu.sjsu.team10.util.RoleGuard;
 
-// A chef submits restock requests to an approved restocker and sees their request history.
+// A chef submits restock requests to an approved restocker and sees their restaurant's request history.
 //
 // GET /restock?restocker=ID            shows that restocker's catalog with a quantity box per item
 // GET /restock?restocker=ID&recipe=ID  also fills in the recipe's shortfall against the restaurant's stock
@@ -80,7 +80,8 @@ public class RestockServlet extends HttpServlet {
             request.setAttribute("catalog", catalog);
             request.setAttribute("prefill", prefill);
             request.setAttribute("shortfall", shortfall);
-            request.setAttribute("myRequests", restockDAO.findByChef(chef.getUserId()));
+            request.setAttribute("restaurantRequests",
+                restockDAO.findByRestaurant(restaurant.getRestaurantId(), chef.getUserId()));
         } catch (SQLException e) {
             throw new ServletException("Could not load restock page", e);
         }
