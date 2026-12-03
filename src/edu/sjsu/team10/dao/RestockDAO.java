@@ -208,4 +208,79 @@ public class RestockDAO {
         }
         return new ArrayList<>(requests.values());
     }
+    
+    // accept the restock request
+    public boolean acceptRequest(int restockerId, int requestId)
+            throws SQLException {
+    	
+    	// find the restaurant id in the restock request what is pending
+        String restaurantSql =
+            "SELECT c.restaurant_id "
+          + "FROM restock_request r "
+          + "JOIN chef c ON c.user_id = r.chef_id "
+          + "WHERE r.request_id = ? "
+          + "AND r.restocker_id = ? "
+          + "AND r.status = 'pending' "
+          + "FOR UPDATE";
+        
+        // add the stock from the request into the restaurant's inventory if exist then update otherwise add the ingredient
+        String addStockSql =
+            "INSERT INTO stock "
+          + "(restaurant_id, ing_id, qty_avai, unit) "
+          + "SELECT ?, c.ing_id, c.qty_req, i.unit "
+          + "FROM contain c "
+          + "JOIN ingredient i ON i.ing_id = c.ing_id "
+          + "WHERE c.request_id = ? "
+          + "ON DUPLICATE KEY UPDATE "
+          + "qty_avai = qty_avai + VALUES(qty_avai), "
+          + "last_update = CURRENT_TIMESTAMP";
+
+        // change the status of request from pending to accepted
+        String updateRequestSql =
+            "UPDATE restock_request "
+          + "SET status = 'accepted', "
+          + "responded_at = CURRENT_TIMESTAMP "
+          + "WHERE request_id = ? "
+          + "AND restocker_id = ? "
+          + "AND status = 'pending'";
+
+        try (Connection con = DBConnection.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                int restaurantId;
+                try (PreparedStatement ps = con.prepareStatement(restaurantSql)) {
+                    ps.setInt(1, requestId);
+                    ps.setInt(2, restockerId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            con.rollback();
+                            return false;
+                        }
+                        restaurantId = rs.getInt("restaurant_id");
+                    }
+                }
+                try (PreparedStatement ps = con.prepareStatement(addStockSql)) {
+                    ps.setInt(1, restaurantId);
+                    ps.setInt(2, requestId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps =
+                         con.prepareStatement(updateRequestSql)) {
+                    ps.setInt(1, requestId);
+                    ps.setInt(2, restockerId);
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return false;
+                    }
+                }
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(true);
+            }
+        }
+    }
 }

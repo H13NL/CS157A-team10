@@ -23,6 +23,26 @@
         </li>
         <% } %>
     </ul>
+    <% if (forRestocker
+       && "pending".equalsIgnoreCase(rq.getStatus())) { %>
+
+	    <form action="<%= request.getContextPath() %>/restocker/requests"
+	          method="post">
+	
+	        <input type="hidden"
+	               name="action"
+	               value="accept">
+	
+	        <input type="hidden"
+	               name="requestId"
+	               value="<%= rq.getRequestId() %>">
+	
+	        <button class="button primary" type="submit">
+	            Accept request
+	        </button>
+	    </form>
+	
+	<% } %>
     <div class="request-foot">
         <span>Sent <%= rq.getCreatedAt() == null ? "&mdash;" : requestDateFormat.format(rq.getCreatedAt()) %><%= rq.getRespondedAt() == null ? "" : " &middot; Answered " + requestDateFormat.format(rq.getRespondedAt()) %></span>
         <span>Est. <%= rq.getEstimatedTotalDisplay() %></span>
