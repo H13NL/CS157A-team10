@@ -54,7 +54,38 @@ public class OrderServlet extends HttpServlet {
         if (consumer == null) {
             return;
         }
+        
+        String action = request.getParameter("action");
 
+        if ("cancel".equals(action)) {
+            Integer orderId =
+                Forms.parseId(request.getParameter("orderId"));
+
+            if (orderId == null) {
+                response.sendRedirect(
+                    request.getContextPath() + "/orders?msg=invalid"
+                );
+                return;
+            }
+
+            try {
+                boolean cancelled =
+                    orderDAO.cancel(consumer.getUserId(), orderId);
+
+                response.sendRedirect(
+                	    request.getContextPath()
+                	    + "/consumer-dashboard?msg="
+                	    + (cancelled ? "cancelled" : "not-cancelled")
+                	);
+
+            } catch (SQLException e) {
+                throw new ServletException(
+                    "Could not cancel grocery order", e
+                );
+            }
+
+            return;
+        }
         Map<Integer, BigDecimal> items = new LinkedHashMap<>();
         String[] ingredientIds = request.getParameterValues("ingredientId");
         String[] quantities = request.getParameterValues("quantity");
@@ -75,7 +106,7 @@ public class OrderServlet extends HttpServlet {
                 items.put(ingredientId, quantity);
             }
         }
-
+        
         if (invalid) {
             response.sendRedirect(request.getContextPath() + "/orders?msg=invalid");
             return;

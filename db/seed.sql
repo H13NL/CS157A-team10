@@ -7,9 +7,10 @@
 
 USE testproject;
 
-INSERT INTO restaurant (restaurant_id, restaurant_name) VALUES
-    (1, 'Team 10 Kitchen'),
-    (2, 'Spartan Bistro');
+-- join codes let new chefs sign up into these restaurants
+INSERT INTO restaurant (restaurant_id, restaurant_name, join_code) VALUES
+    (1, 'Team 10 Kitchen', 'TEAM10'),
+    (2, 'Spartan Bistro', 'SPRTN2');
 
 -- Passwords are plain text until password hashing is added
 INSERT INTO users (user_id, name, email, password) VALUES

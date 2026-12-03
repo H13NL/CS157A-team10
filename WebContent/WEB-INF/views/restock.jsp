@@ -22,7 +22,7 @@
     List<CatalogItem> catalog = (List<CatalogItem>) request.getAttribute("catalog");
     Map<Integer, String> prefill = (Map<Integer, String>) request.getAttribute("prefill");
     List<ShortfallLine> shortfall = (List<ShortfallLine>) request.getAttribute("shortfall");
-    List<RestockRequest> myRequests = (List<RestockRequest>) request.getAttribute("myRequests");
+    List<RestockRequest> restaurantRequests = (List<RestockRequest>) request.getAttribute("restaurantRequests");
 
     SimpleDateFormat requestDateFormat = new SimpleDateFormat("MMM d, h:mm a");
     boolean forRestocker = false;
@@ -63,7 +63,7 @@
             <h1>Restock</h1>
             <p>Send a request to an approved restocker. Pick items from their catalog, or fill in what a recipe is short.</p>
         </div>
-        <a class="button secondary" href="#history">My requests <span>↓</span></a>
+        <a class="button secondary" href="#history">Restaurant requests <span>↓</span></a>
     </section>
 
     <% if (flashText != null) { %>
@@ -169,14 +169,14 @@
     <% } %>
 
     <section class="panel" id="history">
-        <div class="panel-header"><div><p class="eyebrow">MY REQUESTS</p><h2><%= myRequests.size() %> request<%= myRequests.size() == 1 ? "" : "s" %></h2></div></div>
+        <div class="panel-header"><div><p class="eyebrow">RESTAURANT REQUESTS</p><h2><%= restaurantRequests.size() %> request<%= restaurantRequests.size() == 1 ? "" : "s" %></h2></div></div>
 
-        <% if (myRequests.isEmpty()) { %>
-        <p class="form-help">You haven't sent any restock requests yet.</p>
+        <% if (restaurantRequests.isEmpty()) { %>
+        <p class="form-help">No chefs at this restaurant have sent a restock request yet.</p>
         <% } %>
 
         <div class="request-list">
-        <% for (RestockRequest rq : myRequests) { %>
+        <% for (RestockRequest rq : restaurantRequests) { %>
             <%@ include file="restock-request-card.jspf" %>
         <% } %>
         </div>

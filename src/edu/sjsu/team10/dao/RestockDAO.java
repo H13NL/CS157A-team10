@@ -134,17 +134,21 @@ public class RestockDAO {
         }
     }
 
-    // a chef's own requests, newest first
-    public List<RestockRequest> findByChef(int chefId) throws SQLException {
-        return find("rr.chef_id = ?", chefId);
+    // requests from chefs at the same restaurant, newest first
+    public List<RestockRequest> findByRestaurant(int restaurantId, int viewerId) throws SQLException {
+        return find("ch.restaurant_id = ?", restaurantId, viewerId);
     }
 
     // requests sent to a restocker, newest first
     public List<RestockRequest> findByRestocker(int restockerId) throws SQLException {
-        return find("rr.restocker_id = ?", restockerId);
+        return find("rr.restocker_id = ?", restockerId, null);
     }
 
-    private List<RestockRequest> find(String where, int id) throws SQLException {
+    private List<RestockRequest> find(String where, int id, Integer viewerId) throws SQLException {
+        // Restaurant history can show the request without exposing a teammate's private recipe name.
+        String recipeVisibility = viewerId == null ? "" :
+            "AND (rec.is_public = TRUE OR rec.created_by = ?) ";
+
         String requestSql =
             "SELECT rr.request_id, rr.status, rr.created_at, rr.responded_at, "
           + "       chef_user.name AS chef_name, res.restaurant_name, "
@@ -156,6 +160,7 @@ public class RestockDAO {
           + "JOIN restocker rk    ON rk.user_id = rr.restocker_id "
           + "JOIN users rk_user   ON rk_user.user_id = rr.restocker_id "
           + "LEFT JOIN recipe rec ON rec.recipe_id = rr.recipe_id "
+          + recipeVisibility
           + "WHERE " + where + " "
           + "ORDER BY rr.created_at DESC, rr.request_id DESC";
 
@@ -163,6 +168,7 @@ public class RestockDAO {
         String itemSql =
             "SELECT c.request_id, i.name, i.unit, c.qty_req, s.price "
           + "FROM restock_request rr "
+          + "JOIN chef ch      ON ch.user_id = rr.chef_id "
           + "JOIN contain c    ON c.request_id = rr.request_id "
           + "JOIN ingredient i ON i.ing_id = c.ing_id "
           + "LEFT JOIN supplies s ON s.restocker_id = rr.restocker_id AND s.ing_id = c.ing_id "
@@ -173,7 +179,12 @@ public class RestockDAO {
 
         try (Connection con = DBConnection.getConnection()) {
             try (PreparedStatement ps = con.prepareStatement(requestSql)) {
-                ps.setInt(1, id);
+                if (viewerId == null) {
+                    ps.setInt(1, id);
+                } else {
+                    ps.setInt(1, viewerId);
+                    ps.setInt(2, id);
+                }
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         requests.put(rs.getInt("request_id"), new RestockRequest(
@@ -207,5 +218,80 @@ public class RestockDAO {
             }
         }
         return new ArrayList<>(requests.values());
+    }
+    
+    // accept the restock request
+    public boolean acceptRequest(int restockerId, int requestId)
+            throws SQLException {
+    	
+    	// find the restaurant id in the restock request what is pending
+        String restaurantSql =
+            "SELECT c.restaurant_id "
+          + "FROM restock_request r "
+          + "JOIN chef c ON c.user_id = r.chef_id "
+          + "WHERE r.request_id = ? "
+          + "AND r.restocker_id = ? "
+          + "AND r.status = 'pending' "
+          + "FOR UPDATE";
+        
+        // add the stock from the request into the restaurant's inventory if exist then update otherwise add the ingredient
+        String addStockSql =
+            "INSERT INTO stock "
+          + "(restaurant_id, ing_id, qty_avai, unit) "
+          + "SELECT ?, c.ing_id, c.qty_req, i.unit "
+          + "FROM contain c "
+          + "JOIN ingredient i ON i.ing_id = c.ing_id "
+          + "WHERE c.request_id = ? "
+          + "ON DUPLICATE KEY UPDATE "
+          + "qty_avai = qty_avai + VALUES(qty_avai), "
+          + "last_update = CURRENT_TIMESTAMP";
+
+        // change the status of request from pending to accepted
+        String updateRequestSql =
+            "UPDATE restock_request "
+          + "SET status = 'accepted', "
+          + "responded_at = CURRENT_TIMESTAMP "
+          + "WHERE request_id = ? "
+          + "AND restocker_id = ? "
+          + "AND status = 'pending'";
+
+        try (Connection con = DBConnection.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                int restaurantId;
+                try (PreparedStatement ps = con.prepareStatement(restaurantSql)) {
+                    ps.setInt(1, requestId);
+                    ps.setInt(2, restockerId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            con.rollback();
+                            return false;
+                        }
+                        restaurantId = rs.getInt("restaurant_id");
+                    }
+                }
+                try (PreparedStatement ps = con.prepareStatement(addStockSql)) {
+                    ps.setInt(1, restaurantId);
+                    ps.setInt(2, requestId);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps =
+                         con.prepareStatement(updateRequestSql)) {
+                    ps.setInt(1, requestId);
+                    ps.setInt(2, restockerId);
+                    if (ps.executeUpdate() != 1) {
+                        con.rollback();
+                        return false;
+                    }
+                }
+                con.commit();
+                return true;
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            } finally {
+                con.setAutoCommit(true);
+            }
+        }
     }
 }
